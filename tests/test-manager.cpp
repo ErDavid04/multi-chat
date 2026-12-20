@@ -176,6 +176,28 @@ private slots:
 		QVERIFY(spy.last().at(0).toJsonObject().value("remove").toBool());
 	}
 
+	void keepsTikTokLikesPerSourceAndInTheTotal()
+	{
+		ChatManager &m = make();
+		m.configure({{"tiktok:@ana", true}, {"tiktok:@bob", true}, {"twitch:c", true}}, ChatManager::Mode::Always);
+		QCOMPARE(m.state().value("likes").toDouble(), -1.0);
+		QSignalSpy spy(&m, &ChatManager::message);
+		deliver("tiktok:@ana", chat::likesUpdate("tiktok", 1500));
+		deliver("tiktok:@bob", chat::likesUpdate("tiktok", 3000000000LL)); // más que un int
+		QCOMPARE(spy.count(), 0); // no son mensajes
+		QVERIFY(m.history().isEmpty());
+		const QJsonObject st = m.state();
+		QCOMPARE(st.value("likes").toDouble(), 3000001500.0);
+		for (const QJsonValue v : st.value("sources").toArray()) {
+			const QJsonObject src = v.toObject();
+			const double expected = src["key"] == "tiktok:@ana" ? 1500.0 : src["key"] == "tiktok:@bob" ? 3e9 : -1.0;
+			QCOMPARE(src.value("likes").toDouble(), expected);
+		}
+		// Al desconectar se olvidan.
+		m.configure({{"tiktok:@ana", false}, {"tiktok:@bob", true}, {"twitch:c", true}}, ChatManager::Mode::Always);
+		QCOMPARE(m.state().value("likes").toDouble(), 3e9);
+	}
+
 	void sendsTestSupportMessagesInTurn()
 	{
 		ChatManager &m = makeConnected();

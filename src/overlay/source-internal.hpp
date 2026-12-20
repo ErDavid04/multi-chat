@@ -114,7 +114,7 @@ void sendConfig(OverlaySource *s);
 // ---- viewers-layout.cpp: box sizes (measured on the UI thread) and scene fitting ----
 QList<ViewerItem> viewerItems(const QJsonObject &config, const QJsonArray &channels);
 int viewerTotal(const QJsonObject &config, const QList<ViewerItem> &items);
-QJsonObject viewersPayload(const QList<ViewerItem> &items, int total);
+QJsonObject viewersPayload(const QList<ViewerItem> &items, int total, qint64 likes = -1);
 void refreshViewers(OverlaySource *s);
 void refreshClock(OverlaySource *s);
 void requestMeasure(OverlaySource *s);

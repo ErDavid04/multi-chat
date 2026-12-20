@@ -15,6 +15,8 @@
 #include <obs-module.h>
 #include <plugin-support.h>
 
+#include <climits>
+
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QClipboard>
@@ -74,12 +76,20 @@ ChatDock::ChatDock(QWidget *parent) : QWidget(parent)
 	statusEye_ = new QLabel(this);
 	statusViewers_ = new QLabel(this);
 	statusViewers_->setTextFormat(Qt::PlainText);
+	statusHeart_ = new QLabel(this);
+	statusLikes_ = new QLabel(this);
+	statusLikes_->setTextFormat(Qt::PlainText);
+	statusHeart_->hide();
+	statusLikes_->hide();
 	auto *statusRow = new QHBoxLayout;
 	statusRow->setSpacing(4);
 	statusRow->addWidget(status_);
 	statusRow->addSpacing(4);
 	statusRow->addWidget(statusEye_);
 	statusRow->addWidget(statusViewers_);
+	statusRow->addSpacing(6);
+	statusRow->addWidget(statusHeart_);
+	statusRow->addWidget(statusLikes_);
 	statusRow->addStretch(1);
 	header->addLayout(statusRow, 1);
 	status_->setAccessibleName(i18n::tr("Dock.Status"));
@@ -500,7 +510,7 @@ void buildChip(QToolButton *chip)
 	auto *row = new QHBoxLayout(chip);
 	row->setContentsMargins(6, 3, 6, 3);
 	row->setSpacing(4);
-	for (const char *name : {"icon", "name", "live", "eye", "viewers"}) {
+	for (const char *name : {"icon", "name", "live", "eye", "viewers", "heart", "likes"}) {
 		auto *label = new QLabel(chip);
 		label->setObjectName(QLatin1String(name));
 		label->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -509,6 +519,7 @@ void buildChip(QToolButton *chip)
 	}
 	chipPart(chip, "name")->setTextFormat(Qt::PlainText);
 	chipPart(chip, "viewers")->setTextFormat(Qt::PlainText);
+	chipPart(chip, "likes")->setTextFormat(Qt::PlainText);
 }
 
 } // namespace
@@ -523,6 +534,9 @@ void ChatDock::updateState(const QJsonObject &state)
 	const QColor alert = ui::alertColor(palette().color(QPalette::Window));
 	const QPixmap eye = tintedPixmap(QStringLiteral("eye"), textColor, 14, dpr);
 	const QPixmap liveDot = tintedPixmap(QStringLiteral("live"), alert, 10, dpr);
+	// Likes de TikTok: corazón con el color de TikTok.
+	const QPixmap heart = tintedPixmap(QStringLiteral("heart"), QColor(0xFE, 0x2C, 0x55), 14, dpr);
+	const auto likesText = [](qint64 n) { return ui::formatCount(int(std::min<qint64>(n, INT_MAX))); };
 
 	// Estado general, con el total de espectadores de todas las plataformas.
 	const int viewers = state.value("viewers").toInt(-1);
@@ -550,6 +564,14 @@ void ChatDock::updateState(const QJsonObject &state)
 	statusEye_->setVisible(showViewers);
 	statusViewers_->setVisible(showViewers);
 	statusEye_->setToolTip(showViewers ? i18n::tr("Dock.Viewers").arg(ui::formatCount(viewers)) : QString());
+	const qint64 likes = qint64(state.value("likes").toDouble(-1));
+	const bool showLikes = likes >= 0;
+	setIconLabel(statusHeart_, heart, QString::fromUtf8("❤"));
+	statusLikes_->setText(showLikes ? likesText(likes) : QString());
+	statusHeart_->setVisible(showLikes);
+	statusLikes_->setVisible(showLikes);
+	statusHeart_->setToolTip(showLikes ? i18n::tr("Dock.Likes").arg(likesText(likes)) : QString());
+	statusLikes_->setToolTip(statusHeart_->toolTip());
 
 	// Aviso de multistream con los logos de las plataformas en vivo.
 	const bool multi = state.value("multistream").toBool();
@@ -604,6 +626,13 @@ void ChatDock::updateState(const QJsonObject &state)
 		QLabel *viewersLabel = chipPart(chip, "viewers");
 		viewersLabel->setText(chipViewers >= 0 ? ui::formatCount(chipViewers) : QString());
 		viewersLabel->setVisible(chipViewers >= 0);
+		const qint64 chipLikes = qint64(s.value("likes").toDouble(-1));
+		QLabel *heartLabel = chipPart(chip, "heart");
+		setIconLabel(heartLabel, heart, QString::fromUtf8("❤"));
+		heartLabel->setVisible(chipLikes >= 0);
+		QLabel *likesLabel = chipPart(chip, "likes");
+		likesLabel->setText(chipLikes >= 0 ? likesText(chipLikes) : QString());
+		likesLabel->setVisible(chipLikes >= 0);
 		chip->layout()->invalidate();
 		chip->setMinimumSize(chip->layout()->sizeHint());
 		{
@@ -616,6 +645,8 @@ void ChatDock::updateState(const QJsonObject &state)
 		tip += " · " + i18n::tr(liveState == 1 ? "Live.Yes" : liveState == 0 ? "Live.No" : "Live.Unknown");
 		if (chipViewers >= 0)
 			tip += " · " + i18n::tr("Dock.Viewers").arg(ui::formatCount(chipViewers));
+		if (chipLikes >= 0)
+			tip += " · " + i18n::tr("Dock.Likes").arg(likesText(chipLikes));
 		if (!s.value("detail").toString().isEmpty())
 			tip += "\n" + s.value("detail").toString();
 		tip += "\n" + i18n::tr("Dock.ChipHint");

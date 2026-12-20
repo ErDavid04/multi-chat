@@ -102,6 +102,13 @@ QJsonObject pinnedEvent(const QString &platform, const QJsonObject &message);
 QJsonObject roomStateEvent(const QString &platform, const QStringList &modes);
 QJsonObject removeEvent(const QString &type, const QString &platform);
 
+// Likes of a live (TikTok): the room's running total, posted by the connector through the same
+// PostFn as messages. ChatManager keeps it per source (see ChatManager::Source::likes); it is
+// never shown as a chat message:
+//   {type: "likes", platform, total}
+QJsonObject likesUpdate(const QString &platform, qint64 total);
+bool isLikesUpdate(const QJsonObject &object);
+
 // Local moderation from the dock ("Hide message", "Hide user"): deletion events built from a
 // stored message, scoped to its source. Empty if the message lacks the needed fields.
 QJsonObject hideMessage(const QJsonObject &message);

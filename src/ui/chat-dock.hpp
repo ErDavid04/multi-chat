@@ -50,6 +50,8 @@ private:
 	QLabel *status_ = nullptr;
 	QLabel *statusEye_ = nullptr;     // tinted eye icon before the total viewers
 	QLabel *statusViewers_ = nullptr; // total viewers
+	QLabel *statusHeart_ = nullptr;   // TikTok heart icon before the total likes
+	QLabel *statusLikes_ = nullptr;   // total TikTok likes
 	QWidget *banner_ = nullptr;
 	QLabel *bannerText_ = nullptr;
 	QList<QLabel *> bannerIcons_;

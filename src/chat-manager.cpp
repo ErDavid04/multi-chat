@@ -393,6 +393,10 @@ void ChatManager::receive(QJsonObject object)
 		applyChatEvent(object);
 		return;
 	}
+	if (chat::isLikesUpdate(object)) {
+		applyLikes(object);
+		return;
+	}
 	chat::localizeMessage(object, env_.translate);
 	if (chat::isFiltered(object, filters_))
 		return;
@@ -407,6 +411,19 @@ void ChatManager::applyDeletion(QJsonObject deletion)
 	if (featured_.forget(deletion))
 		clearFeatured();
 	emit deleted(deletion);
+}
+
+void ChatManager::applyLikes(const QJsonObject &update)
+{
+	Source *src = find(update.value("source").toString(), 0);
+	// Solo de un conector activo: uno ya parado puede dejar un aviso atrasado en la cola.
+	if (!src || !src->connector)
+		return;
+	const qint64 total = qint64(update.value("total").toDouble(-1));
+	if (total < 0 || total == src->likes)
+		return;
+	src->likes = total;
+	publishState();
 }
 
 void ChatManager::applyChatEvent(QJsonObject event)
@@ -516,6 +533,7 @@ void ChatManager::disconnectSource(Source &s)
 		s.connector.reset();
 	}
 	s.generation = 0;
+	s.likes = -1;
 	s.status = "idle";
 	s.detail.clear();
 	dropChatEvents(s.info.key);
@@ -559,6 +577,8 @@ void ChatManager::tick()
 							src->checking = false;
 							src->live = r.live;
 							src->viewers = r.live == 1 ? r.viewers : -1;
+							if (r.live == 0)
+								src->likes = -1;
 							if (src->info.platform == "youtube" && !src->info.videoFixed)
 								src->info.extra = r.videoId;
 							self->tick();
@@ -582,15 +602,19 @@ QJsonObject ChatManager::state() const
 	QJsonArray sources;
 	QStringList live;
 	int viewers = -1;
+	qint64 likes = -1;
 	for (const auto &s : sources_) {
 		if (s->viewers >= 0 && s->info.platform != "demo")
 			viewers = std::max(viewers, 0) + s->viewers;
+		if (s->likes >= 0 && s->info.platform != "demo")
+			likes = std::max<qint64>(likes, 0) + s->likes;
 		sources.append(QJsonObject{
 			{"key", s->info.key},
 			{"platform", s->info.platform},
 			{"channel", s->info.channel},
 			{"live", s->live},
 			{"viewers", s->viewers},
+			{"likes", double(s->likes)},
 			{"status", s->status},
 			{"detail", s->detail},
 		});
@@ -609,6 +633,7 @@ QJsonObject ChatManager::state() const
 		{"multistream", live.size() > 1 || (streaming_ && multiService)},
 		{"livePlatforms", QJsonArray::fromStringList(live)},
 		{"viewers", viewers},
+		{"likes", double(likes)},
 		{"sources", sources},
 		{"errors", QJsonArray::fromStringList(errors_)},
 	};

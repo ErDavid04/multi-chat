@@ -511,6 +511,7 @@ obs_properties_t *vw_properties(void *)
 	obs_property_set_long_description(layout, obs_module_text("Viewers.Layout.Help"));
 	obs_properties_add_bool(design, "total", obs_module_text("Viewers.Total"));
 	obs_properties_add_bool(design, "names", obs_module_text("Viewers.Names"));
+	obs_properties_add_bool(design, "likes", obs_module_text("Viewers.Likes"));
 
 	floating::addProperties(props);
 	addAdvancedSwitch(props);

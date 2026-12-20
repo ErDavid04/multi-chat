@@ -165,6 +165,7 @@ QJsonObject readConfig(Kind kind, obs_data_t *settings)
 			{"layout", obs_data_get_string(settings, "layout")},
 			{"total", obs_data_get_bool(settings, "total")},
 			{"names", obs_data_get_bool(settings, "names")},
+			{"likes", obs_data_get_bool(settings, "likes")},
 			{"padY", (int)obs_data_get_int(settings, "pad_y")},
 			{"padX", (int)obs_data_get_int(settings, "pad_x")},
 			{"platforms", platforms},

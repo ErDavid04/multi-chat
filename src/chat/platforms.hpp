@@ -267,6 +267,8 @@ FetchResult parseFetchResult(QByteArrayView data);
 
 // Devuelve un objeto vacío si el evento no se muestra en el chat.
 QJsonObject toMessage(const Event &event, const QString &channel);
+// WebcastLikeMessage: el total de likes del directo (campo 3), o -1 si el evento no es de likes.
+qint64 likeTotal(const Event &event);
 // En la respuesta de /api-live/user/room/: id de la sala, si está en vivo y espectadores.
 LiveResult parseRoom(const QJsonObject &response, QString &roomId);
 // En la misma respuesta: nombre y foto del usuario.

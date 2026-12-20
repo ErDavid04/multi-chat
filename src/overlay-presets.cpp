@@ -340,7 +340,7 @@ std::vector<Setting> defaultSettings(SourceKind kind)
 		addText(list, kind, 500, 135);
 		break;
 	case SourceKind::Viewers:
-		list = {I("font_size", 28), S("layout", "row"), B("total", true),       B("names", false),
+		list = {I("font_size", 28), S("layout", "row"), B("total", true),       B("names", false),       B("likes", true),
 			I("pad_y", 10),     I("pad_x", 17),     B("background", true), S("style", "solid"),
 			B("preview", true)};
 		addPlatforms(list);

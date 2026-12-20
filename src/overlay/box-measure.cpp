@@ -11,6 +11,7 @@
 #include <QStringList>
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 
 namespace overlay_source {
@@ -55,7 +56,7 @@ double boxBorder(const QJsonObject &config)
 
 // Tamaño del recuadro con las medidas de viewers.html (en em = tamaño de letra). La página
 // luego escala el recuadro para que llene la fuente justo, así que basta con aproximarlo.
-QSize viewerBoxSize(const QJsonObject &config, const QList<ViewerItem> &items, int total)
+QSize viewerBoxSize(const QJsonObject &config, const QList<ViewerItem> &items, int total, qint64 likes)
 {
 	const double em = std::max(1, config.value("size").toInt(28));
 	const QFont font = measureFont(config, em, 700);
@@ -66,6 +67,9 @@ QSize viewerBoxSize(const QJsonObject &config, const QList<ViewerItem> &items, i
 	const bool names = config.value("names").toBool();
 	const bool column = config.value("layout").toString() == "column";
 	const double padX = 2.0 * config.value("padX").toInt(17), padY = 2.0 * config.value("padY").toInt(10);
+	// Likes: corazón y número, como un canal más (separado por el hueco entre elementos).
+	const double likesWidth =
+		likes >= 0 ? em * 1.45 + big.horizontalAdvance(formatViewers(int(std::min<qint64>(likes, INT_MAX)))) : 0;
 
 	// Solo el total: un icono por plataforma, juntos, y el número.
 	if (config.value("layout").toString() == "total") {
@@ -74,7 +78,9 @@ QSize viewerBoxSize(const QJsonObject &config, const QList<ViewerItem> &items, i
 			if (!platforms.contains(item.platform))
 				platforms << item.platform;
 		const double n = std::max<double>(1, platforms.size());
-		const double w = padX + n * em * 1.1 + (n - 1) * em * 0.25 + em * 0.5 + big.horizontalAdvance(formatViewers(total));
+		double w = padX + n * em * 1.1 + (n - 1) * em * 0.25 + em * 0.5 + big.horizontalAdvance(formatViewers(total));
+		if (likes >= 0)
+			w += em * 0.5 + likesWidth;
 		const double border = boxBorder(config);
 		return QSize(std::min(4096, int(std::ceil(w + border))), std::min(4096, int(std::ceil(em * 1.2 + padY + border))));
 	}
@@ -94,12 +100,18 @@ QSize viewerBoxSize(const QJsonObject &config, const QList<ViewerItem> &items, i
 		h = padY + double(items.size()) * em * 1.2 + double(items.size() - 1) * em * 0.3;
 		if (total >= 0)
 			h += em * 1.75 + 2;
+		if (likes >= 0) {
+			w = std::max(w, likesWidth + padX);
+			h += em * 1.5;
+		}
 	} else {
 		w = padX + em * 0.9 * double(items.size() - 1);
 		for (double x : widths)
 			w += x;
 		if (total >= 0)
 			w += em * 1.8 + 2 + totalWidth;
+		if (likes >= 0)
+			w += em * 0.9 + likesWidth;
 		h = em * 1.2 + padY;
 	}
 	const double border = boxBorder(config);

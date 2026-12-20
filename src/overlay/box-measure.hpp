@@ -21,7 +21,8 @@ struct ViewerItem {
 QString formatViewers(int n);
 QFont measureFont(const QJsonObject &config, double em, int defaultWeight);
 double boxBorder(const QJsonObject &config);
-QSize viewerBoxSize(const QJsonObject &config, const QList<ViewerItem> &items, int total);
+// likes: TikTok likes shown after the viewers (heart and number), -1 = none.
+QSize viewerBoxSize(const QJsonObject &config, const QList<ViewerItem> &items, int total, qint64 likes = -1);
 QSize clockBoxSize(const QJsonObject &c);
 
 } // namespace overlay_source

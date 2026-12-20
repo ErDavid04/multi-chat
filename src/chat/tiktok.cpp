@@ -8,6 +8,8 @@
 #include <QRegularExpression>
 #include <QUrl>
 
+#include <algorithm>
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -252,6 +254,19 @@ QJsonObject toMessage(const Event &event, const QString &channel)
 	return {};
 }
 
+qint64 likeTotal(const Event &event)
+{
+	if (event.method != "WebcastLikeMessage")
+		return -1;
+	// 2: likes de este toque · 3: total del directo · 5: quién.
+	qint64 total = -1;
+	Proto p(event.payload);
+	while (p.next())
+		if (p.field() == 3)
+			total = qint64(p.varint() & 0x7fffffffffffffffULL);
+	return total;
+}
+
 LiveResult parseRoom(const QJsonObject &response, QString &roomId)
 {
 	LiveResult r;
@@ -433,6 +448,17 @@ protected:
 
 		bool connected = false;
 		std::string raw;
+		// Likes: llegan muchos por segundo; se manda el total como mucho una vez por segundo.
+		qint64 likes = -1, likesSent = -1;
+		auto likesAt = std::chrono::steady_clock::now() - std::chrono::seconds(10);
+		auto flushLikes = [&] {
+			const auto t = std::chrono::steady_clock::now();
+			if (likes > likesSent && t - likesAt >= std::chrono::seconds(1)) {
+				likesSent = likes;
+				likesAt = t;
+				post_(likesUpdate("tiktok", likes));
+			}
+		};
 		while (!stopped()) {
 			if (ws->receive(raw) == net::WebSocket::Result::Closed) {
 				if (stopped())
@@ -463,8 +489,10 @@ protected:
 					payload = frame.bytes();
 				}
 			}
-			if (type != "msg")
+			if (type != "msg") {
+				flushLikes(); // el último total, si quedó pendiente
 				continue;
+			}
 			if (!compress.isEmpty() && compress != "none")
 				throw ChatError(Text{"Error.Compressed", {compress}});
 			const FetchResult r = parseFetchResult(payload);
@@ -476,10 +504,15 @@ protected:
 			for (const Event &e : r.events) {
 				if (e.method == "WebcastControlMessage" && streamEnded(e.payload))
 					throw ChatError(Text{"Error.LiveEnded", {}});
+				if (const qint64 total = likeTotal(e); total >= 0) {
+					likes = std::max(likes, total);
+					continue;
+				}
 				QJsonObject m = toMessage(e, source_.channel);
 				if (!m.isEmpty())
 					post_(m);
 			}
+			flushLikes();
 		}
 	}
 

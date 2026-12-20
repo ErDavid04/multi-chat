@@ -202,6 +202,16 @@ QJsonObject removeEvent(const QString &type, const QString &platform)
 	return {{"type", type}, {"platform", platform}, {"remove", true}};
 }
 
+QJsonObject likesUpdate(const QString &platform, qint64 total)
+{
+	return {{"type", "likes"}, {"platform", platform}, {"total", double(std::max<qint64>(total, 0))}};
+}
+
+bool isLikesUpdate(const QJsonObject &object)
+{
+	return object.value("type").toString() == QLatin1String("likes");
+}
+
 QJsonObject deleteMessage(const QString &platform, const QString &id)
 {
 	return QJsonObject{{"type", "delete"}, {"platform", platform}, {"id", id}};

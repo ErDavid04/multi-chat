@@ -44,7 +44,32 @@ int viewerTotal(const QJsonObject &config, const QList<ViewerItem> &items)
 	return total;
 }
 
-QJsonObject viewersPayload(const QList<ViewerItem> &items, int total)
+// Likes de TikTok que muestra la fuente: la suma de los directos de TikTok con likes conocidos,
+// -1 si la opción está apagada, TikTok no está entre las plataformas o aún no se sabe.
+qint64 viewerLikes(const QJsonObject &config, const QJsonArray &channels, const QList<ViewerItem> &items)
+{
+	if (!config.value("likes").toBool() || !config.value("platforms").toArray().contains(QStringLiteral("tiktok")))
+		return -1;
+	qint64 likes = -1;
+	bool live = false;
+	for (const QJsonValue v : channels) {
+		const QJsonObject src = v.toObject();
+		if (src.value("platform").toString() != "tiktok" || src.value("live").toInt() != 1)
+			continue;
+		live = true;
+		const qint64 n = qint64(src.value("likes").toDouble(-1));
+		if (n >= 0)
+			likes = std::max<qint64>(likes, 0) + n;
+	}
+	// Los canales de ejemplo (sin directo) traen unos likes de ejemplo.
+	if (!live && sampleMessages && !streaming)
+		for (const ViewerItem &item : items)
+			if (item.platform == "tiktok")
+				return 12345;
+	return likes;
+}
+
+QJsonObject viewersPayload(const QList<ViewerItem> &items, int total, qint64 likes)
 {
 	QJsonArray list;
 	for (const ViewerItem &item : items)
@@ -52,7 +77,7 @@ QJsonObject viewersPayload(const QList<ViewerItem> &items, int total)
 					{"key", item.platform + ':' + item.name},
 					{"name", item.name},
 					{"viewers", item.viewers}});
-	return QJsonObject{{"type", "viewers"}, {"items", list}, {"total", total}};
+	return QJsonObject{{"type", "viewers"}, {"items", list}, {"total", total}, {"likes", double(likes)}};
 }
 
 void resizeBrowser(OverlaySource *s);
@@ -69,6 +94,7 @@ void refreshViewers(OverlaySource *s)
 	}
 	const QList<ViewerItem> items = viewerItems(config, channels);
 	const int total = viewerTotal(config, items);
+	const qint64 likes = viewerLikes(config, channels, items);
 	bool sized;
 	{
 		std::lock_guard<std::mutex> lock(s->mutex);
@@ -85,15 +111,15 @@ void refreshViewers(OverlaySource *s)
 			std::lock_guard<std::mutex> lock(s->mutex);
 			s->sized = true;
 		}
-		const QSize size =
-			viewerBoxSize(config, measured, items.isEmpty() ? viewerTotal(config, measured) : total);
+		const QSize size = viewerBoxSize(config, measured, items.isEmpty() ? viewerTotal(config, measured) : total,
+						 items.isEmpty() ? -1 : likes);
 		if (uint32_t(size.width()) != s->width || uint32_t(size.height()) != s->height) {
 			s->width = uint32_t(size.width());
 			s->height = uint32_t(size.height());
 			resizeBrowser(s);
 		}
 	}
-	send(s, viewersPayload(items, total));
+	send(s, viewersPayload(items, total, likes));
 }
 
 // ---- Fuente de fecha y hora ----

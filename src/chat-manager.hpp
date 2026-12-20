@@ -33,6 +33,7 @@ public:
 		chat::SourceInfo info;
 		int live = -1;           // 1 en vivo, 0 offline, -1 no se sabe
 		int viewers = -1;        // espectadores ahora mismo, -1 si no se sabe
+		qint64 likes = -1;       // TikTok: likes del directo, -1 si no se sabe
 		QString status = "idle"; // idle | connecting | waiting | connected | error
 		QString detail;
 		std::shared_ptr<chat::Connector> connector;
@@ -182,6 +183,7 @@ private:
 	void receive(QJsonObject object);
 	void applyDeletion(QJsonObject deletion);
 	void applyChatEvent(QJsonObject event);
+	void applyLikes(const QJsonObject &update);
 	void dropChatEvents(const QString &source);
 	void armFeaturedTimer();
 	Source *find(const QString &key, quint64 generation);

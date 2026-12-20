@@ -2199,6 +2199,21 @@ private slots:
 		tiktok::parseFetchResult(QByteArray("\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff", 11));
 	}
 
+	void tiktokLikes()
+	{
+		using tiktok::ProtoWriter;
+		const QByteArray user = ProtoWriter().bytes(3, "Ana").data();
+		const QByteArray like = ProtoWriter().bytes(1, "x").varint(2, 15).varint(3, 123456).bytes(5, user).data();
+		QCOMPARE(tiktok::likeTotal({"WebcastLikeMessage", like}), qint64(123456));
+		QCOMPARE(tiktok::likeTotal({"WebcastLikeMessage", ProtoWriter().varint(2, 3).data()}), qint64(-1));
+		QCOMPARE(tiktok::likeTotal({"WebcastChatMessage", like}), qint64(-1));
+		QVERIFY(tiktok::toMessage({"WebcastLikeMessage", like}, "@canal").isEmpty());
+		const QJsonObject u = likesUpdate("tiktok", 42);
+		QVERIFY(isLikesUpdate(u));
+		QVERIFY(!isChatEvent(u) && !isDeletion(u));
+		QCOMPARE(u["total"].toDouble(), 42.0);
+	}
+
 	void tiktokRoom()
 	{
 		QString room;
